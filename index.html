@@ -1,0 +1,52 @@
+<!doctype html><html lang=zh-Hans><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>魔骰游戏｜秘密身份局</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#faf6ec;background:radial-gradient(ellipse at 50% 0,#32304b,transparent 65%),#11111b;font:16px system-ui,sans-serif;min-height:100vh}main{width:min(94%,530px);margin:auto;padding:30px 5px;text-align:center}header{color:#c1afff;letter-spacing:5px;font:bold 12px monospace}svg{display:block;margin:14px auto 0;width:168px}h1{font-size:32px;letter-spacing:3px;margin:8px}p,small{color:#bab6cd}section{background:#201f30;border:1px solid #403d55;border-radius:24px;padding:20px;margin:24px 0 14px;box-shadow:0 18px 60px #0003}div{display:flex;align-items:center;gap:8px;margin:10px 0}b{margin-right:auto;text-align:left;overflow-wrap:anywhere}button,input{border:1px solid #48445e;border-radius:12px;background:#302e44;color:inherit;padding:12px;font:inherit;min-width:0}button{cursor:pointer;font-weight:700}button:hover{border-color:#cabaff}button:disabled{opacity:.4;cursor:default}.on,strong{color:#c7b3ff}.on{border-color:#bda5ff;background:#463960}input{width:100%;background:#181824}input:focus{outline:2px solid #bba4ff}article{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}label{display:flex;align-items:center;gap:8px;color:#a198bf;font:14px monospace}.go{background:#c6b2ff;color:#1a1428;width:100%;padding:16px;border:none;margin:12px 0 0}.go:hover{background:#dacaff}hr{border:0;border-bottom:1px solid #39364c;margin:20px 0}h2{font-size:36px;overflow-wrap:anywhere}footer{margin-top:22px;color:#9994af;font-size:13px}.red{color:#ff938c}.green{color:#85e6c2}
+</style><main><header>◆　魔骰游戏　◆</header>
+<svg viewBox="0 0 180 100" fill="none"><g stroke="#c7afff" stroke-width="2"><rect x="24" y="19" width="53" height="74" rx="7" transform="rotate(-21 50 56)" fill="#443565"/><rect x="103" y="19" width="53" height="74" rx="7" transform="rotate(21 130 56)" fill="#443565"/><rect x="59" y="6" width="62" height="86" rx="8" fill="#bba1ff"/><rect x="64" y="11" width="52" height="76" rx="5" stroke="#43345f"/></g><path fill="#211a35" d="M67 39Q90 45 113 39Q109 69 90 57Q71 69 67 39"/><path fill="#ffe9a9" d="M74 46L86 50Q78 56 74 46M106 46L94 50Q102 56 106 46M90 19l3 7 6 2-6 2-3 7-3-7-6-2 6-2ZM15 7l3 9 8 2-8 2-3 9-3-9-8-2 8-2ZM159 1l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"/></svg>
+<small id="connection">网页已加载 · 正在检查数据库</small><div id="screen" style="display:block"></div></main>
+<script>
+const URL_BASE='https://cbeawodurqaaxuvoxysq.supabase.co',PUB='sb_publishable_Vu4HurShgg1Br_W4zy3mGg_Dh-8IIy4',statusLine=document.getElementById('connection')
+let next=null
+async function check(){try{const r=await rpc({action:'ping'});statusLine.textContent=r.ok?'● 网页已加载　·　数据库已连接':'请检查数据库函数'}catch(e){statusLine.textContent=e.message}}
+
+async function rpc(payload){
+ const control=new AbortController()
+ const timer=setTimeout(()=>control.abort(),15000)
+ try{
+  const r=await fetch(URL_BASE+'/rest/v1/rpc/dice_play',{method:'POST',headers:{apikey:PUB,'Content-Type':'application/json'},body:JSON.stringify({payload}),signal:control.signal})
+  if(!r.ok)throw Error('HTTP '+r.status+(r.status===404?' 请检查 setup.sql 和 Data API':r.status===401?' 请检查公开密钥':' 请检查项目设置'))
+  return await r.json()
+ }catch(e){throw Error('网页已加载 · '+(e.message.startsWith('HTTP')?e.message:'数据库连接失败，请检查网络或项目状态'))}
+ finally{clearTimeout(timer)}
+}
+const box=document.querySelector('#screen'),esc=x=>x.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let id=new URLSearchParams(location.search).get("room")||"",key=localStorage.diceClubKey||(localStorage.diceClubKey=crypto.randomUUID()),s={},busy=false,face=false,n=6,k=2
+const title=x=>'<h1>'+x+'</h1>',input='<input style="width:100%" id="nick" maxlength="14" placeholder="输入你的暱称" autocomplete="off">',home='<footer><a style="color:#c6b2ff" href="./">回首页</a></footer>'
+function setup(){
+box.innerHTML=title('秘密身份局')+'<small>创建房间，邀请朋友各自抽牌</small><section>'+input+['玩家人数','内鬼人数'].map((x,j)=>'<div><b>'+x+'</b>'+(j?[1,2]:[5,6]).map(a=>'<button class="'+((j?k:n)===a?'on':'')+'" onclick="choose('+j+','+a+')">'+a+' 人</button>').join('')+'</div>').join('')+'<button class=go onclick="send(\'new\')">创建房间　→</button></section><small>房主也算一名玩家・房间有效 12 小时</small><footer><button onclick="check()">重新测试连接</button></footer>'
+}
+function choose(j,a){let v=document.querySelector('#nick').value;if(j)k=a;else{n=a;k=n-4}setup();document.querySelector('#nick').value=v}
+async function send(action){
+if(busy){if(action!=='state'&&busy==='state')next=action;return}busy=action
+try{
+let data=await rpc({id,key,action,n,k,name:document.querySelector('#nick')?.value,round:s.round})
+statusLine.textContent='● 网页已加载　·　数据库已连接'
+if(data.error){if(action==='state'){box.innerHTML=title(data.error)+home;s={}}else alert(data.error);return}
+if(data.id&&!id){id=data.id;history.replaceState(null,'','?room='+id)}
+if(action==='state'&&data.round===s.round&&(face||JSON.stringify(data)===JSON.stringify(s)))return
+s=data;face=!!s.card;render()
+}catch(e){statusLine.textContent=e.message;if(!box.innerHTML)box.innerHTML='<button onclick="location.reload()">连接失败，重试</button>';else if(action!=='state')alert('连接异常，请重试')}
+finally{busy=false;if(next){let a=next;next=null;send(a)}}}
+function hide(){face=false;s.card=null;render()}
+function render(){
+if(s.guest){box.innerHTML=title('加入秘密身份局')+'<p>房主 '+esc(s.owner)+' · '+s.count+' / '+s.n+' 人 · '+s.k+' 位内鬼</p><section>'+input+'<button class=go onclick="send(\'join\')">加入房间</button></section>'+home;return}
+if(face){let c=s.card;box.innerHTML=title('第 '+s.round+' 局')+'<section><h2 class="'+(c.spy?'red':'green')+'">'+(c.spy?'内鬼':'好人')+'</h2>'+(c.spy?(c.team.length?'你的队友是 <strong>'+esc(c.team[0])+'</strong>':'本局只有你一位内鬼'):'找出内鬼，保护队友。')+'<button class=go onclick="hide()">收起身份</button></section>';return}
+let p=s.players,full=p.length===s.n
+box.innerHTML=title(s.started?'第 '+s.round+' 局':'等待玩家')+'<small>'+p.length+' / '+s.n+' 人　·　'+s.k+' 位内鬼</small><section>'+p.map((x,i)=>'<div><b>'+esc(x.name)+(x.me?'（你）':'')+'</b><small>'+(!i?'房主　':'')+(s.started?(x.draw?'已抽牌':'未抽牌'):'已加入')+'</small></div>').join('')+'<hr>'+(s.started?'<button class=go onclick="send(\'draw\')">'+(p.find(x=>x.me).draw?'再次查看身份':'抽取我的身份')+'</button>'+(s.host?'<p><button onclick="if(confirm(\'所有玩家将重新抽牌，确定吗？\'))send(\'again\')">开始下一局</button></p>':''):'<button class=go onclick="invite(this)">拷贝邀请链接</button>'+(s.host?'<p><button '+(full?'':'disabled')+' onclick="send(\'start\')">'+(full?'开始游戏':'还差 '+(s.n-p.length)+' 人')+'</button></p>':'<p>等待房主开局</p>'))+'</section><small>大家可以使用不同浏览器。重新进入时请用自己上次的设备和浏览器。</small>'+home
+}
+async function invite(b){try{await navigator.clipboard.writeText(location.href);b.textContent='已拷贝，粘贴到群聊即可'}catch{prompt('拷贝邀请链接',location.href)}}
+document.onvisibilitychange=()=>{if(document.hidden&&face)hide()}
+window.onhashchange=()=>location.reload()
+if(id)send('state');else{setup();check()}
+setInterval(()=>{if(id&&s.players&&!document.hidden)send('state')},3000)
+</script></html>
